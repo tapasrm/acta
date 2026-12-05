@@ -1,0 +1,40 @@
+# Self-host deployment (plan-server §12: "single node, compose, sane defaults").
+#   SECRET_KEY_BASE="$(mix phx.gen.secret --cwd server)" docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: acta
+      POSTGRES_PASSWORD: acta
+      POSTGRES_DB: acta_dev
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acta"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: ./server
+    ports:
+      - "4000:4000"
+    environment:
+      PHX_SERVER: "true"
+      DATABASE_URL: "ecto://acta:acta@db:5432/acta_dev"
+      SECRET_KEY_BASE: "${SECRET_KEY_BASE:?set SECRET_KEY_BASE, e.g. mix phx.gen.secret}"
+      PORT: "4000"
+      PHX_HOST: "localhost"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

@@ -1,6 +1,6 @@
 # ADR-114: Pack version pinning per match
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-05
 
 ## Context

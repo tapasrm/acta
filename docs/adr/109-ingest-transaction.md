@@ -1,6 +1,6 @@
 # ADR-109: Ingest transaction, dedupe key and single-writer guard
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-05
 - Amends: ADR-102
 

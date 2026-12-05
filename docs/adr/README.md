@@ -17,11 +17,11 @@
 | [106](106-projections.md) | Projections | Accepted |
 | [107](107-auth.md) | Auth | Accepted |
 | [108](108-void-supersede-runtime.md) | Void/supersede in replay runtime | Accepted, amended by 007 |
-| [109](109-ingest-transaction.md) | Ingest transaction, dedupe key, single-writer guard | Proposed |
-| [110](110-scorer-lease.md) | Scorer lease and offline events | Proposed |
-| [111](111-live-protocol.md) | Live delta protocol and resume | Proposed |
-| [112](112-snapshots-and-views.md) | Snapshots and match views | Proposed |
-| [113](113-rejection-storage.md) | Storage of rejected events | Proposed |
-| [114](114-pack-version-pinning.md) | Pack version pinning per match | Proposed |
+| [109](109-ingest-transaction.md) | Ingest transaction, dedupe key, single-writer guard | Accepted |
+| [110](110-scorer-lease.md) | Scorer lease and offline events | Accepted |
+| [111](111-live-protocol.md) | Live delta protocol and resume | Accepted |
+| [112](112-snapshots-and-views.md) | Snapshots and match views | Accepted |
+| [113](113-rejection-storage.md) | Storage of rejected events | Accepted |
+| [114](114-pack-version-pinning.md) | Pack version pinning per match | Accepted |
 
 New ADRs: copy `0000-template.md`, number sequentially (engine 0xx, server 1xx), add a row here.

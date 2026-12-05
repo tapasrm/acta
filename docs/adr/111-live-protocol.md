@@ -1,6 +1,6 @@
 # ADR-111: Live delta protocol and resume
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-05
 
 ## Context

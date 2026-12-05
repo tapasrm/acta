@@ -1,6 +1,6 @@
 # ADR-112: Snapshots and match views
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-05
 
 ## Context

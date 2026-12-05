@@ -18,14 +18,14 @@ reads. See `spec.md` §5 and §8–11, `plan-engine.md`, and the schema in
 | 105 | Rustler NIF (dirty schedulers); WASM fallback | Accepted |
 | 106 | Outbox → async projection workers; read models in Postgres | Accepted |
 | 107 | Session/JWT for users; scoped tokens for devices and embeds | Accepted |
-| 109 | One transaction per batch; `UNIQUE(match_id, id)`; DB-enforced contiguous seq and single writer | Proposed |
-| 110 | Scorer lease with epoch; stale-epoch batches rejected and stored | Proposed |
-| 111 | SSE `id` = seq; `snapshot` / `delta` messages; corrections publish snapshots | Proposed |
-| 112 | No engine-state snapshots in v0.1; `match_views` is the public snapshot | Proposed |
-| 113 | Every rejected event stored in `ingest_rejections` | Proposed |
-| 114 | `pack_id` / `pack_version` / `pack_config` pinned per match | Proposed |
+| 109 | One transaction per batch; `UNIQUE(match_id, id)`; DB-enforced contiguous seq and single writer | Accepted |
+| 110 | Scorer lease with epoch; stale-epoch batches rejected and stored | Accepted |
+| 111 | SSE `id` = seq; `snapshot` / `delta` messages; corrections publish snapshots | Accepted |
+| 112 | No engine-state snapshots in v0.1; `match_views` is the public snapshot | Accepted |
+| 113 | Every rejected event stored in `ingest_rejections` | Accepted |
+| 114 | `pack_id` / `pack_version` / `pack_config` pinned per match | Accepted |
 
-The Proposed ADRs must be accepted (or changed) before Phase 1 starts (step S0.6).
+Accepted as drafted in S0.6 before Phase 1 started.
 
 ## 2. Architecture
 

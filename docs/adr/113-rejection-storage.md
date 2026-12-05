@@ -1,6 +1,6 @@
 # ADR-113: Storage of rejected events
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-05
 
 ## Context

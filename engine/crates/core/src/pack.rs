@@ -27,8 +27,7 @@ pub struct PackDescription {
 /// contract covers every binding (WASM/FFI/NIF) and every pack (ADR-002).
 pub trait Pack {
     fn init(&self, cfg: &serde_json::Value) -> Result<serde_json::Value, EngineError>;
-    fn validate(&self, s: &serde_json::Value, e: &serde_json::Value)
-        -> Result<(), RuleError>;
+    fn validate(&self, s: &serde_json::Value, e: &serde_json::Value) -> Result<(), RuleError>;
     /// Apply a validated event. Must not be called unless `validate` passed.
     fn apply(&self, s: &serde_json::Value, e: &serde_json::Value) -> serde_json::Value;
     fn views(&self, s: &serde_json::Value) -> serde_json::Value;
@@ -53,11 +52,7 @@ impl PackHandle {
         self.0.init(cfg)
     }
 
-    pub fn validate(
-        &self,
-        s: &serde_json::Value,
-        e: &serde_json::Value,
-    ) -> Result<(), RuleError> {
+    pub fn validate(&self, s: &serde_json::Value, e: &serde_json::Value) -> Result<(), RuleError> {
         self.0.validate(s, e)
     }
 
@@ -98,16 +93,13 @@ fn registry() -> &'static Mutex<HashMap<String, PackEntry>> {
 
 /// Register (or replace) a pack's description.
 pub fn register(desc: PackDescription) {
-    registry()
-        .lock()
-        .expect("pack registry poisoned")
-        .insert(
-            desc.id.0.clone(),
-            PackEntry {
-                description: desc,
-                handle: None,
-            },
-        );
+    registry().lock().expect("pack registry poisoned").insert(
+        desc.id.0.clone(),
+        PackEntry {
+            description: desc,
+            handle: None,
+        },
+    );
 }
 
 /// Attach behavior to a pack id.

@@ -28,7 +28,10 @@ fn register_then_describe_round_trips() {
 
 struct Counter;
 impl acta_core::pack::Pack for Counter {
-    fn init(&self, _cfg: &serde_json::Value) -> Result<serde_json::Value, acta_core::error::EngineError> {
+    fn init(
+        &self,
+        _cfg: &serde_json::Value,
+    ) -> Result<serde_json::Value, acta_core::error::EngineError> {
         Ok(serde_json::json!({"n": 0}))
     }
     fn validate(

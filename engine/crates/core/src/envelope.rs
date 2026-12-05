@@ -1,10 +1,9 @@
 //! Event envelope (spec.md §6.1).
-//!
-//! `recorded_at` / `received_at` are RFC3339 strings for now; typed parsing
-//! lands before server ingest trusts them (tracked as a follow-up to M0).
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+use crate::time::Timestamp;
 
 /// Optional game clock attached to an event (spec §6.1: required by sports
 /// with a game clock, ignored by others).
@@ -26,9 +25,9 @@ pub struct Event {
     pub payload: serde_json::Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clock: Option<Clock>,
-    pub recorded_at: String,
+    pub recorded_at: Timestamp,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub received_at: Option<String>,
+    pub received_at: Option<Timestamp>,
     pub scorer_id: Uuid,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub supersedes: Option<Uuid>,

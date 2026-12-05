@@ -31,6 +31,13 @@ fn envelope_round_trips_json() {
 }
 
 #[test]
+fn envelope_rejects_non_rfc3339_recorded_at() {
+    let raw = r#"{"id":"f47ac10b-58cc-4372-a567-0e02b2c3d479","match_id":"0a1b2c3d-4e5f-6789-abcd-ef0123456789","seq":1,"type":"x","payload":{},"recorded_at":"yesterday","scorer_id":"11111111-1111-1111-1111-111111111111","schema_version":1}"#;
+    let err = serde_json::from_str::<Event>(raw).unwrap_err();
+    assert!(err.to_string().contains("RFC3339"), "got: {err}");
+}
+
+#[test]
 fn missing_id_fails_deserialization() {
     let raw = r#"{"match_id":"0a1b2c3d-4e5f-6789-abcd-ef0123456789","seq":1,"type":"x","payload":{},"recorded_at":"2026-01-01T00:00:00Z","scorer_id":"11111111-1111-1111-1111-111111111111","schema_version":1}"#;
     assert!(serde_json::from_str::<Event>(raw).is_err());

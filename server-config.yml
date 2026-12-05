@@ -1,0 +1,458 @@
+# HTTP Server Configuration for Open Sports Scoring Platform
+# Generated from spec.md and plan-server.md
+# Server: Elixir/Phoenix | Database: PostgreSQL 16+ | Runtime: Rustler NIF
+
+server:
+  host: "0.0.0.0"
+  port: 4000
+  environment: "dev"  # dev | test | prod
+  secret_key_base: "${SECRET_KEY_BASE}"
+  live_reload: true
+
+database:
+  adapter: "postgresql"
+  hostname: "${DB_HOST:-localhost}"
+  port: 5432
+  username: "${DB_USER:-acta}"
+  password: "${DB_PASSWORD}"
+  database: "${DB_NAME:-acta_dev}"
+  pool_size: 20
+  ssl_mode: "prefer"
+  migrations_path: "priv/repo/migrations"
+
+pubsub:
+  adapter: "Phoenix.PubSub.PG2"
+  # For clustering (Phase 6): adapter: "Phoenix.PubSub.Redis" with libcluster
+
+engine:
+  nif_path: "priv/native/engine_nif.so"
+  wasm_fallback_path: "priv/wasm/engine.wasm"
+  dirty_scheduler: true
+  pack_registry:
+    - id: "cricket"
+      version: "1.0.0"
+      path: "packs/cricket"
+    - id: "football"
+      version: "1.0.0"
+      path: "packs/football"
+
+auth:
+  session:
+    cookie_name: "acta_session"
+    cookie_domain: "${COOKIE_DOMAIN}"
+    cookie_secure: true
+    cookie_same_site: "lax"
+    ttl_hours: 168  # 7 days
+    cleanup_interval_minutes: 60
+  
+  tokens:
+    hash_algorithm: "bcrypt"
+    scopes:
+      - "device:score"
+      - "embed:widget"
+      - "admin:all"
+    default_ttl_days: 365
+    rotation_enabled: true
+  
+  oauth:
+    providers:
+      - name: "google"
+        client_id: "${OAUTH_GOOGLE_CLIENT_ID}"
+        client_secret: "${OAUTH_GOOGLE_CLIENT_SECRET}"
+        scope: "email profile"
+      - name: "github"
+        client_id: "${OAUTH_GITHUB_CLIENT_ID}"
+        client_secret: "${OAUTH_GITHUB_CLIENT_SECRET}"
+        scope: "read:user user:email"
+
+rate_limits:
+  public_endpoints:
+    requests_per_minute: 120
+    burst: 20
+    by: "ip"
+  auth_endpoints:
+    requests_per_minute: 20
+    burst: 5
+    by: "ip"
+  ingest_batch:
+    requests_per_minute: 60
+    burst: 10
+    by: "token"
+  sse_connections:
+    max_per_node: 50000
+    max_per_ip: 50
+
+ingest:
+  batch:
+    max_events: 2000
+    max_body_bytes: 1048576  # 1 MB
+    lease_header: "Acta-Lease-Epoch"
+  
+  lease:
+    ttl_seconds: 60
+    heartbeat_interval_seconds: 20
+    auto_renew_when_vacant: true
+    takeover_requires_reason: true
+  
+  rejection_retention_days: 180
+
+match_server:
+  supervision:
+    strategy: "one_for_one"
+    max_restarts: 3
+    max_seconds: 60
+  
+  lifecycle:
+    hibernate_after_idle_minutes: 10
+    stop_after_idle_minutes: 60
+    restart_on_correction_after_end: true
+  
+  memory:
+    max_events_per_match_warning: 10000
+    estimated_mb_per_10k_events: 5
+
+publishing:
+  sse:
+    heartbeat_interval_seconds: 15
+    ring_buffer_size: 1000  # last N seqs per match
+    snapshot_on_gap: true
+  
+  snapshot_endpoint:
+    etag_format: '"{seq}"'
+    cache_control: "public, max-age=2, stale-while-revalidate=10, stale-if-error=86400"
+  
+  relays:
+    match_topic: "match:{id}"
+    competition_topic: "competition:{id}"
+    publish_after_commit: true
+
+projections:
+  outbox:
+    poll_interval_ms: 500
+    batch_size: 100
+    cursor_table: "projection_cursors"
+  
+  workers:
+    - name: "match_results"
+      module: "Projections.MatchResults"
+    - name: "standings"
+      module: "Projections.Standings"
+    - name: "player_stats"
+      module: "Projections.PlayerStats"
+
+api:
+  version: "v1"
+  prefix: "/api/v1"
+  openapi:
+    path: "/openapi.json"
+    title: "Open Sports Scoring Platform API"
+    description: "Real-time match scoring, tournaments, and publishing"
+    contact:
+      name: "Platform Team"
+      url: "https://github.com/acta/platform"
+  
+  endpoints:
+    # Authentication
+    - method: "POST"
+      path: "/auth/session"
+      auth: false
+      rate_limit: "auth_endpoints"
+      description: "Email/password login"
+    
+    - method: "POST"
+      path: "/auth/oauth/{provider}"
+      auth: false
+      rate_limit: "auth_endpoints"
+      description: "OAuth callback"
+    
+    # Tokens (organizer only)
+    - method: "POST"
+      path: "/tokens"
+      auth: "session"
+      role: "organizer"
+      rate_limit: "auth_endpoints"
+      description: "Create device/embed token"
+    
+    - method: "DELETE"
+      path: "/tokens/{id}"
+      auth: "session"
+      role: "organizer"
+      description: "Revoke token"
+    
+    # Organization CRUD (organizer)
+    - method: "POST"
+      path: "/organizations/{org}/teams"
+      auth: "session"
+      role: "organizer"
+      description: "Create team"
+    
+    - method: "POST"
+      path: "/organizations/{org}/players"
+      auth: "session"
+      role: "organizer"
+      description: "Create player"
+    
+    - method: "POST"
+      path: "/organizations/{org}/venues"
+      auth: "session"
+      role: "organizer"
+      description: "Create venue"
+    
+    - method: "POST"
+      path: "/organizations/{org}/competitions"
+      auth: "session"
+      role: "organizer"
+      description: "Create competition"
+    
+    - method: "POST"
+      path: "/organizations/{org}/matches"
+      auth: "session"
+      role: "organizer"
+      description: "Create match with pinned pack"
+    
+    # Competitions (public read)
+    - method: "GET"
+      path: "/competitions/{id}"
+      auth: false
+      rate_limit: "public_endpoints"
+      cacheable: true
+      description: "Competition details"
+    
+    - method: "GET"
+      path: "/competitions/{id}/standings"
+      auth: false
+      rate_limit: "public_endpoints"
+      cacheable: true
+      description: "Current standings table"
+    
+    - method: "GET"
+      path: "/competitions/{id}/fixtures"
+      auth: false
+      rate_limit: "public_endpoints"
+      cacheable: true
+      description: "Fixtures list"
+    
+    - method: "GET"
+      path: "/competitions/{id}/stream"
+      auth: false
+      rate_limit: "sse_connections"
+      protocol: "sse"
+      description: "Live competition updates (SSE)"
+    
+    # Matches
+    - method: "GET"
+      path: "/matches/{id}"
+      auth: false
+      rate_limit: "public_endpoints"
+      cacheable: true
+      etag: true
+      description: "Match snapshot (views + ETag)"
+    
+    - method: "GET"
+      path: "/matches/{id}/stream"
+      auth: false
+      rate_limit: "sse_connections"
+      protocol: "sse"
+      description: "Live match updates (SSE)"
+    
+    - method: "GET"
+      path: "/matches/{id}/events"
+      auth: "session_or_token"
+      role: ["scorer", "organizer"]
+      params:
+        - name: "after_seq"
+          type: "integer"
+          required: false
+      description: "Canonical event log page"
+    
+    - method: "POST"
+      path: "/matches/{id}/events:batch"
+      auth: "token"
+      scope: "device:score"
+      rate_limit: "ingest_batch"
+      lease_required: true
+      description: "Submit event batch (scorer with lease)"
+    
+    - method: "POST"
+      path: "/matches/{id}/lease"
+      auth: "session_or_token"
+      role: ["scorer", "organizer"]
+      actions: ["acquire", "renew", "release", "takeover"]
+      description: "Lease management"
+    
+    - method: "GET"
+      path: "/matches/{id}/rejections"
+      auth: "session_or_token"
+      role: ["scorer", "organizer"]
+      description: "List ingest rejections"
+    
+    - method: "POST"
+      path: "/matches/{id}/rejections/{rid}/resolve"
+      auth: "session_or_token"
+      role: ["scorer", "organizer"]
+      actions: ["resubmitted", "discarded", "superseded"]
+      description: "Resolve rejection"
+    
+    # Public lookups (privacy applied)
+    - method: "GET"
+      path: "/players/{id}"
+      auth: false
+      rate_limit: "public_endpoints"
+      cacheable: true
+      description: "Player profile (minor privacy applied)"
+    
+    - method: "GET"
+      path: "/teams/{id}"
+      auth: false
+      rate_limit: "public_endpoints"
+      cacheable: true
+      description: "Team details"
+    
+    # Embeds & Widgets
+    - method: "GET"
+      path: "/embed/{token}"
+      auth: false
+      rate_limit: "public_endpoints"
+      cacheable: true
+      description: "Widget data for embed"
+    
+    # OpenAPI
+    - method: "GET"
+      path: "/openapi.json"
+      auth: false
+      description: "OpenAPI 3.1 specification"
+
+health:
+  endpoint: "/healthz"
+  checks:
+    - name: "database"
+      type: "postgres"
+      query: "SELECT 1"
+    - name: "engine_nif"
+      type: "native"
+      command: "Engine.health_check()"
+
+telemetry:
+  metrics:
+    enabled: true
+    endpoint: "/metrics"
+    format: "prometheus"
+    prefix: "acta"
+  
+  logs:
+    format: "json"
+    level: "info"
+    request_id_header: "x-request-id"
+  
+  tracing:
+    enabled: true
+    exporter: "otlp"
+    endpoint: "${OTEL_EXPORTER_OTLP_ENDPOINT}"
+    sample_rate: 0.1
+
+docker:
+  compose_file: "docker-compose.yml"
+  services:
+    - name: "app"
+      build: "."
+      ports: ["4000:4000"]
+      env_file: ".env"
+      depends_on:
+        - "db"
+      healthcheck:
+        test: ["CMD", "curl", "-f", "http://localhost:4000/healthz"]
+        interval: 10s
+        timeout: 5s
+        retries: 5
+    
+    - name: "db"
+      image: "postgres:16-alpine"
+      environment:
+        POSTGRES_USER: "acta"
+        POSTGRES_PASSWORD: "${DB_PASSWORD}"
+        POSTGRES_DB: "acta_dev"
+      volumes:
+        - "postgres_data:/var/lib/postgresql/data"
+      ports: ["5432:5432"]
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U acta"]
+        interval: 5s
+        timeout: 5s
+        retries: 5
+  
+  volumes:
+    - "postgres_data"
+
+ci:
+  jobs:
+    - name: "server"
+      steps:
+        - "mix format --check-formatted"
+        - "mix credo --strict"
+        - "mix dialyzer"
+        - "mix test"
+    
+    - name: "db-schema"
+      steps:
+        - "pg_dump --schema-only -h localhost -U acta acta_test > /tmp/schema.sql"
+        - "diff -u docs/db/schema.sql /tmp/schema.sql"
+
+capacity_targets:
+  score_to_viewer_latency_p95_ms: 2000
+  concurrent_viewers_per_match: 100000
+  event_ingest_latency_p95_ms: 100
+  replay_determinism: "byte_identical"
+
+adrs:
+  accepted:
+    - "101"
+    - "102"
+    - "103"
+    - "104"
+    - "105"
+    - "106"
+    - "107"
+  proposed:
+    - "109"
+    - "110"
+    - "111"
+    - "112"
+    - "113"
+    - "114"
+
+# Phase tracking (from plan-server.md)
+phases:
+  - name: "Phase 0: Skeleton"
+    duration: "1 week"
+    steps: ["S0.1", "S0.2", "S0.3", "S0.4", "S0.5", "S0.6"]
+    exit_criteria: "compose up green; CI green; ADRs decided"
+  
+  - name: "Phase 1: Accounts, Ingest, MatchServer"
+    duration: "3-4 weeks"
+    steps: ["S1.1", "S1.2", "S1.3", "S1.4", "S1.5", "S1.6", "S1.7", "S1.8"]
+    milestone: "M2 part 1"
+  
+  - name: "Phase 2: Real-time Publishing"
+    duration: "2 weeks"
+    steps: ["S2.1", "S2.2", "S2.3", "S2.4", "S2.5", "S2.6"]
+    milestone: "M2 part 2"
+  
+  - name: "Phase 3: Scorer Sessions & Offline Sync"
+    duration: "2 weeks"
+    steps: ["S3.1", "S3.2", "S3.3"]
+    milestone: "M3"
+  
+  - name: "Phase 4: Competitions & Standings"
+    duration: "3 weeks"
+    steps: ["S4.1", "S4.2", "S4.3", "S4.4", "S4.5"]
+    milestone: "M5"
+  
+  - name: "Phase 5: Football & Multi-sport"
+    duration: "2 weeks"
+    steps: ["S5.1", "S5.2"]
+    milestone: "M4"
+  
+  - name: "Phase 6: Scale, Security, Ops"
+    duration: "ongoing"
+    steps: ["S6.1", "S6.2", "S6.3", "S6.4", "S6.5", "S6.6"]
+    milestone: "M6"

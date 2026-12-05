@@ -10,6 +10,7 @@ description = "Conformance suite and clocked toy pack for the rules engine"
 acta-core = { path = "../core" }
 serde.workspace = true
 serde_json.workspace = true
+uuid.workspace = true
 proptest.workspace = true
 
 [lints]

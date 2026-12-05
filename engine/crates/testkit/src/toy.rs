@@ -110,7 +110,7 @@ pub fn sample_log(seed: u64) -> Vec<Value> {
         let secs = 1 + (x >> 33) % max;
         seq += 1;
         let e = json!({
-            "id": format!("toy-{seed}-{seq}"),
+            "id": uuid::Uuid::from_u128((u128::from(seed) << 64) | u128::from(seq)).to_string(),
             "match_id": "0a1b2c3d-4e5f-6789-abcd-ef0123456789",
             "seq": seq,
             "type": "tick",

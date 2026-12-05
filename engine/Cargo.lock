@@ -20,6 +20,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "uuid",
 ]
 
 [[package]]

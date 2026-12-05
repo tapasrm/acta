@@ -20,7 +20,7 @@ envelope (spec §6.1), error taxonomy, pack model and replay runtime.
 ## Ingest
 
 ```rust
-let mut rt = MatchRuntime::new(pack, match_id, config)?;
+let mut rt = MatchRuntime::new(pack.clone(), match_id, config.clone())?;
 for outcome in rt.apply_batch(&incoming) {
     // Accepted { seq } | Duplicate { seq } | Rejected { error }
 }

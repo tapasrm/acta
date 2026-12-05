@@ -1,6 +1,6 @@
 # ADR-102: Event store
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR-109](109-ingest-transaction.md) (dedupe key is per match)
 - Date: 2026-12-05
 
 ## Context

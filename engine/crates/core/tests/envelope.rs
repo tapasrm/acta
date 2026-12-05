@@ -18,7 +18,13 @@ fn envelope_round_trips_json() {
     let e: Event = serde_json::from_str(raw).unwrap();
     assert_eq!(e.seq, 123);
     assert_eq!(e.r#type, "delivery");
-    assert_eq!(e.clock, Some(Clock { period: 1, seconds: 2052 }));
+    assert_eq!(
+        e.clock,
+        Some(Clock {
+            period: 1,
+            seconds: 2052
+        })
+    );
     let out = serde_json::to_string(&e).unwrap();
     let e2: Event = serde_json::from_str(&out).unwrap();
     assert_eq!(e, e2);

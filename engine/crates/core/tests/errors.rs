@@ -15,7 +15,11 @@ fn rule_error_serializes_with_stable_shape() {
 
 #[test]
 fn rule_error_field_omitted_when_none() {
-    let e = RuleError { code: "E_OVER".into(), message: "over limit".into(), field: None };
+    let e = RuleError {
+        code: "E_OVER".into(),
+        message: "over limit".into(),
+        field: None,
+    };
     let j = serde_json::to_value(&e).unwrap();
     assert!(j.get("field").is_none());
 }

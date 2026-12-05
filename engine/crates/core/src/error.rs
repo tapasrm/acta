@@ -1,0 +1,1 @@
+// Error taxonomy — implemented in Task 5.

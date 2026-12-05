@@ -1,0 +1,1 @@
+// Pack registry — implemented in Task 6.

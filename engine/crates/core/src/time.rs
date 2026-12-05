@@ -1,9 +1,14 @@
 //! RFC3339 timestamps (spec.md §6.1: `recorded_at`/`received_at`).
 //!
 //! Hand-rolled parser, no chrono/time dependency (YAGNI). Accepts
-//! `YYYY-MM-DDTHH:MM:SS(.fff)?(Z|±HH:MM)`. Leap seconds are rejected
-//! (RFC3339 permits `60`; we don't). Timestamps carry their calendar
-//! fields so the original form re-serializes byte-for-byte.
+//! `YYYY-MM-DDTHH:MM:SS(.f+)?(Z|±HH:MM)`; `T` and `Z` may be lowercase
+//! (RFC3339 §5.6 note). Leap seconds are rejected (RFC3339 permits `60`;
+//! we don't).
+//!
+//! Events are facts (spec §4.1), so a timestamp keeps the exact text it
+//! was parsed from and re-serializes byte-for-byte: `.1Z` stays `.1Z`,
+//! `+00:00` is not rewritten to `Z`. Equality is textual; compare
+//! instants with `unix_seconds` / `subsec_nanos`.
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
@@ -19,28 +24,28 @@ impl fmt::Display for ParseTimestampError {
 
 impl std::error::Error for ParseTimestampError {}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Timestamp {
-    year: i64,
-    month: u32,
-    day: u32,
-    hour: u32,
-    minute: u32,
-    second: u32,
-    millis: u32,
-    offset_minutes: i32,
+    raw: String,
+    unix_seconds: i64,
+    nanos: u32,
 }
 
 impl Timestamp {
-    /// Parse `YYYY-MM-DDTHH:MM:SS(.fff)?(Z|±HH:MM)`.
+    /// Parse `YYYY-MM-DDTHH:MM:SS(.f+)?(Z|±HH:MM)`.
     pub fn parse(s: &str) -> Result<Self, ParseTimestampError> {
         let err = || ParseTimestampError(s.to_string());
         let b = s.as_bytes();
-        // 19 chars baseline: "YYYY-MM-DDTHH:MM:SS"
+        // "YYYY-MM-DDTHH:MM:SS" + at least "Z"
         if b.len() < 20 {
             return Err(err());
         }
-        if b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' {
+        if b[4] != b'-'
+            || b[7] != b'-'
+            || !matches!(b[10], b'T' | b't')
+            || b[13] != b':'
+            || b[16] != b':'
+        {
             return Err(err());
         }
         let year = num(&b[0..4]).ok_or_else(err)? as i64;
@@ -51,8 +56,8 @@ impl Timestamp {
         let second = num(&b[17..19]).ok_or_else(err)?;
 
         let mut i = 19;
-        let mut millis = 0u32;
-        if i < b.len() && b[i] == b'.' {
+        let mut nanos = 0u32;
+        if b[i] == b'.' {
             let start = i + 1;
             let mut end = start;
             while end < b.len() && b[end].is_ascii_digit() {
@@ -61,66 +66,62 @@ impl Timestamp {
             if end == start {
                 return Err(err());
             }
-            let digits = std::str::from_utf8(&b[start..end]).map_err(|_| err())?;
-            let mut f = (digits.to_string() + "00")
-                .chars()
-                .take(3)
-                .collect::<String>();
-            f.truncate(3);
-            millis = f.parse().map_err(|_| err())?;
+            // First 9 digits are nanoseconds; extra precision stays in the
+            // text but not in the numeric value.
+            let mut scale = 100_000_000u32;
+            for d in &b[start..end.min(start + 9)] {
+                nanos += u32::from(d - b'0') * scale;
+                scale /= 10;
+            }
             i = end;
         }
 
-        let offset_minutes: i32 = match b.get(i) {
-            Some(b'Z') => {
-                if i + 1 != b.len() {
-                    return Err(err());
-                }
-                0
-            }
-            Some(b'+') | Some(b'-') => {
-                if b.len() != i + 6 || b[i + 3] != b':' {
-                    return Err(err());
-                }
+        let offset_minutes: i64 = match b.get(i) {
+            Some(b'Z' | b'z') if i + 1 == b.len() => 0,
+            Some(b'+' | b'-') if b.len() == i + 6 && b[i + 3] == b':' => {
                 let sign = if b[i] == b'+' { 1 } else { -1 };
                 let oh = num(&b[i + 1..i + 3]).ok_or_else(err)?;
                 let om = num(&b[i + 4..i + 6]).ok_or_else(err)?;
                 if oh > 23 || om > 59 {
                     return Err(err());
                 }
-                sign * (oh as i32 * 60 + om as i32)
+                sign * (oh as i64 * 60 + om as i64)
             }
             _ => return Err(err()),
         };
 
-        if !(1..=12).contains(&month) {
-            return Err(err());
-        }
-        if day < 1 || day > days_in_month(year, month) {
-            return Err(err());
-        }
-        if hour > 23 || minute > 59 || second > 59 {
+        if !(1..=12).contains(&month)
+            || day < 1
+            || day > days_in_month(year, month)
+            || hour > 23
+            || minute > 59
+            || second > 59
+        {
             return Err(err());
         }
 
+        let days = days_from_civil(year, month as u64, day as u64);
+        let local = days * 86_400 + hour as i64 * 3_600 + minute as i64 * 60 + second as i64;
         Ok(Timestamp {
-            year,
-            month,
-            day,
-            hour,
-            minute,
-            second,
-            millis,
-            offset_minutes,
+            raw: s.to_string(),
+            unix_seconds: local - offset_minutes * 60,
+            nanos,
         })
     }
 
     /// Seconds since the Unix epoch (1970-01-01T00:00:00Z), UTC-normalized.
     pub fn unix_seconds(&self) -> i64 {
-        let days = days_from_civil(self.year, self.month as u64, self.day as u64);
-        let local =
-            days * 86_400 + self.hour as i64 * 3_600 + self.minute as i64 * 60 + self.second as i64;
-        local - self.offset_minutes as i64 * 60
+        self.unix_seconds
+    }
+
+    /// Fractional second in nanoseconds (first 9 fraction digits).
+    pub fn subsec_nanos(&self) -> u32 {
+        self.nanos
+    }
+
+    /// The exact text this timestamp was parsed from.
+    pub fn as_str(&self) -> &str {
+        &self.raw
     }
 }
 
@@ -155,27 +156,13 @@ fn days_from_civil(y: i64, m: u64, d: u64) -> i64 {
 
 impl fmt::Display for Timestamp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
-            self.year, self.month, self.day, self.hour, self.minute, self.second
-        )?;
-        if self.millis != 0 {
-            write!(f, ".{:03}", self.millis)?;
-        }
-        if self.offset_minutes == 0 {
-            write!(f, "Z")
-        } else {
-            let sign = if self.offset_minutes < 0 { '-' } else { '+' };
-            let abs = self.offset_minutes.unsigned_abs();
-            write!(f, "{}{:02}:{:02}", sign, abs / 60, abs % 60)
-        }
+        f.write_str(&self.raw)
     }
 }
 
 impl Serialize for Timestamp {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(&self.to_string())
+        s.serialize_str(&self.raw)
     }
 }
 

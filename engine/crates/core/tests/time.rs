@@ -29,3 +29,37 @@ fn rejects_garbage() {
     assert!(Timestamp::parse("2026-02-30T00:00:00Z").is_err()); // day
     assert!(Timestamp::parse("2026-12-05T10:00:00+24:00").is_err()); // offset
 }
+
+#[test]
+fn reserializes_byte_for_byte() {
+    for s in [
+        "2026-01-01T00:00:00.123456789Z",
+        "2026-01-01T00:00:00.1Z",
+        "2026-01-01T00:00:00.000Z",
+        "2026-01-01T00:00:00+00:00",
+        "2026-01-01T00:00:00-00:00",
+        "2026-01-01t00:00:00z",
+    ] {
+        let t = Timestamp::parse(s).unwrap();
+        assert_eq!(t.to_string(), s);
+        assert_eq!(t.as_str(), s);
+        let json = serde_json::to_string(&t).unwrap();
+        assert_eq!(json, format!("\"{s}\""));
+    }
+}
+
+#[test]
+fn fractional_and_offset_forms_keep_the_same_instant() {
+    let a = Timestamp::parse("2026-01-01T05:30:00.250+05:30").unwrap();
+    let b = Timestamp::parse("2026-01-01T00:00:00.25Z").unwrap();
+    assert_eq!(a.unix_seconds(), b.unix_seconds());
+    assert_eq!(a.subsec_nanos(), 250_000_000);
+    assert_eq!(b.subsec_nanos(), 250_000_000);
+}
+
+#[test]
+fn rejects_empty_fraction_and_trailing_junk() {
+    assert!(Timestamp::parse("2026-01-01T00:00:00.Z").is_err());
+    assert!(Timestamp::parse("2026-01-01T00:00:00Zjunk").is_err());
+    assert!(Timestamp::parse("2026-01-01T00:00:60Z").is_err()); // leap second
+}

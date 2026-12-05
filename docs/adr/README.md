@@ -15,5 +15,6 @@
 | [105](105-rules-integration.md) | Rules integration on the server | Accepted |
 | [106](106-projections.md) | Projections | Accepted |
 | [107](107-auth.md) | Auth | Accepted |
+| [108](108-void-supersede-runtime.md) | Void/supersede in replay runtime | Accepted |
 
 New ADRs: copy `0000-template.md`, number sequentially (engine 0xx, server 1xx), add a row here.

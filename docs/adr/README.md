@@ -1,0 +1,19 @@
+# ADRs
+
+| ADR | Title | Status |
+|---|---|---|
+| [001](001-implementation-language.md) | Implementation language for the rules engine | Accepted |
+| [002](002-wire-format.md) | Wire format for events and state | Accepted |
+| [003](003-pack-model.md) | Pack model | Accepted |
+| [004](004-server-integration.md) | Server integration for the engine | Accepted |
+| [005](005-numeric-policy.md) | Numeric policy in state | Accepted |
+| [006](006-schema-versioning.md) | Schema versioning | Accepted |
+| [101](101-framework.md) | Server framework | Accepted |
+| [102](102-event-store.md) | Event store | Accepted |
+| [103](103-match-server.md) | Per-match concurrency model | Accepted |
+| [104](104-fanout.md) | Real-time fan-out | Accepted |
+| [105](105-rules-integration.md) | Rules integration on the server | Accepted |
+| [106](106-projections.md) | Projections | Accepted |
+| [107](107-auth.md) | Auth | Accepted |
+
+New ADRs: copy `0000-template.md`, number sequentially (engine 0xx, server 1xx), add a row here.

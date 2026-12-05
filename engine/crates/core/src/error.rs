@@ -20,6 +20,8 @@ pub enum EngineError {
     Rule(#[from] RuleError),
     #[error("unknown pack: {0}")]
     UnknownPack(String),
+    #[error("invalid config: {0}")]
+    InvalidConfig(String),
     #[error("deserialization: {0}")]
     Json(#[from] serde_json::Error),
 }

@@ -110,24 +110,19 @@ pub fn register(desc: PackDescription) {
         );
 }
 
-/// Attach behavior to a pack id. If the id already exists, its description
-/// is replaced by this minimal one.
+/// Attach behavior to a pack id.
 pub fn register_pack(id: PackId, handle: PackHandle) {
-    registry()
-        .lock()
-        .expect("pack registry poisoned")
-        .insert(
-            id.0.clone(),
-            PackEntry {
-                description: PackDescription {
-                    id,
-                    event_types: vec![],
-                    config_schema: serde_json::json!({}),
-                    state_schema: serde_json::json!({"type": "object"}),
-                },
-                handle: Some(handle),
-            },
-        );
+    let mut registry = registry().lock().expect("pack registry poisoned");
+    let entry = registry.entry(id.0.clone()).or_insert_with(|| PackEntry {
+        description: PackDescription {
+            id,
+            event_types: vec![],
+            config_schema: serde_json::json!({}),
+            state_schema: serde_json::json!({"type": "object"}),
+        },
+        handle: None,
+    });
+    entry.handle = Some(handle);
 }
 
 /// Look up a pack description by id, or fail with `EngineError::UnknownPack`.

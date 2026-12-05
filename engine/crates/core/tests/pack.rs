@@ -74,6 +74,23 @@ fn pack_handle_runs_init_validate_apply_views() {
 }
 
 #[test]
+fn register_description_keeps_attached_handle() {
+    use acta_core::pack::{register_pack, registry_handle, PackHandle};
+    register_pack(PackId("keep_handle".into()), PackHandle::new(Counter));
+    register(PackDescription {
+        id: PackId("keep_handle".into()),
+        event_types: vec!["add".into()],
+        config_schema: serde_json::json!({}),
+        state_schema: serde_json::json!({"type": "object"}),
+    });
+    assert!(registry_handle(PackId("keep_handle".into())).is_ok());
+    assert_eq!(
+        describe(PackId("keep_handle".into())).unwrap().event_types,
+        vec!["add".to_string()]
+    );
+}
+
+#[test]
 fn registry_handle_unknown_pack_errors() {
     use acta_core::pack::registry_handle;
     let err = registry_handle(PackId("ghost".into())).unwrap_err();

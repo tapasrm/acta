@@ -91,15 +91,22 @@ fn registry() -> &'static Mutex<HashMap<String, PackEntry>> {
     })
 }
 
-/// Register (or replace) a pack's description.
+/// Register (or replace) a pack's description. A handle already attached
+/// with `register_pack` is kept.
 pub fn register(desc: PackDescription) {
-    registry().lock().expect("pack registry poisoned").insert(
-        desc.id.0.clone(),
-        PackEntry {
-            description: desc,
-            handle: None,
-        },
-    );
+    let mut registry = registry().lock().expect("pack registry poisoned");
+    match registry.get_mut(&desc.id.0) {
+        Some(entry) => entry.description = desc,
+        None => {
+            registry.insert(
+                desc.id.0.clone(),
+                PackEntry {
+                    description: desc,
+                    handle: None,
+                },
+            );
+        }
+    }
 }
 
 /// Attach behavior to a pack id.

@@ -1,6 +1,6 @@
 # acta-testkit
 
-Conformance suite v0 and the clocked toy pack. Every sport pack must pass
+Conformance suite v1 and the clocked toy pack. Every sport pack must pass
 the suite (spec §4.5).
 
 ## Running conformance against a pack
@@ -15,15 +15,20 @@ let report = run_suite_seeds(&handle, &cfg, 0..25, my_sample_log);
 assert!(report.is_ok(), "{:?}", report.failures());
 ```
 
-A sample-log generator must produce *valid* logs for the pack config (it
-can use the pack's own `apply` to build state). The suite checks:
+A sample-log generator must produce *valid* client-side events for the
+pack config: UUID `id`/`match_id`/`scorer_id`, RFC3339 `recorded_at`, one
+match. Any `seq` is ignored (the runtime assigns it). The suite checks:
 
-- determinism — replay twice → byte-identical state
-- prefix property — `replay(prefix)` equals `apply_batch(prefix)` for every k
-- void equivalence — a log with a `void` appended replays identically to
-  the log with the target event removed
-- integrity — replay of a prefix continued by `apply` equals full replay
-- duplicate ids are rejected with `E_DUPLICATE_ID`
+- ingest — every sample event is `Accepted` with `seq == position + 1`
+- numeric policy — no float in state or views after any event (ADR-005)
+- determinism — replay twice → byte-identical canonical JSON, equal to the
+  ingested state
+- prefix — `replay(log[..k])` equals the ingested state after k events
+- idempotency — re-sent events are `Duplicate` with no state change; reused
+  id with new content is `E_ID_CONFLICT`; replay rejects repeated ids
+- void / supersede equivalence — correcting event `t` matches a reference
+  fold of the log without `t` (plus the replacement, for supersede), which
+  keeps original `seq`s, or both are invalid
 
 ## Toy pack
 

@@ -1,6 +1,6 @@
 # ADR-002: Wire format for events and state
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR-007](007-ingest-runtime.md)
 - Date: 2026-12-05
 
 ## Context

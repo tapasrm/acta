@@ -90,3 +90,37 @@ impl Pack for ToyPack {
         })
     }
 }
+
+/// Build a valid toy match log from a seed (deterministic for tests).
+pub fn sample_log(seed: u64) -> Vec<Value> {
+    let mut state = ToyPack
+        .init(&json!({"periods": 2, "period_seconds": 30}))
+        .expect("static config valid");
+    let mut x = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut events = Vec::new();
+    let mut seq = 0u64;
+    for _ in 0..60 {
+        if state["match_over"].as_bool().unwrap_or(false) {
+            break;
+        }
+        x = x
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let max = state["period_seconds"].as_u64().unwrap_or(1);
+        let secs = 1 + (x >> 33) % max;
+        seq += 1;
+        let e = json!({
+            "id": format!("toy-{seed}-{seq}"),
+            "match_id": "0a1b2c3d-4e5f-6789-abcd-ef0123456789",
+            "seq": seq,
+            "type": "tick",
+            "payload": {"seconds": secs},
+            "recorded_at": "2026-12-05T10:00:00+05:30",
+            "scorer_id": "11111111-1111-1111-1111-111111111111",
+            "schema_version": 1
+        });
+        state = ToyPack.apply(&state, &e);
+        events.push(e);
+    }
+    events
+}
